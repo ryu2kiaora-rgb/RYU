@@ -220,20 +220,19 @@ min-width: 140px;         /* ★ 100px から 140px にアップ（最低限の�
 
 
 
-/* 実車中の半透明ミニメーター */
-#ride-meter-overlay{position:absolute;z-index:700;left:50%;top:74px;transform:translateX(-50%);width:min(440px,calc(100% - 28px));padding:10px 12px 8px;border:1px solid rgba(255,255,255,.25);border-radius:16px;background:rgba(15,23,42,.76);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 8px 28px rgba(0,0,0,.24);color:#fff;pointer-events:auto}
-.ride-meter-head{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:.08em;color:#cbd5e1;margin-bottom:7px}
-#ride-meter-night{font-size:9px;padding:2px 7px;border-radius:99px;background:rgba(234,88,12,.25);border:1px solid rgba(251,146,60,.55);color:#fdba74}
-.ride-meter-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ride-meter-cell{min-width:0;padding:7px 9px;border-radius:11px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.09)}
-.ride-meter-cell.fixed{background:rgba(16,185,129,.12);border-color:rgba(52,211,153,.22)}
-.ride-meter-label{font-size:9px;color:#cbd5e1;font-weight:700;margin-bottom:2px}
-.ride-meter-value{font-size:clamp(21px,5.6vw,29px);font-weight:900;line-height:1.15;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 実車中の透明フローティングメーター：乗車ボタンの直上 */
+#ride-meter-overlay{position:relative;z-index:951;left:auto;top:auto;transform:none;width:100%;max-width:440px;margin:0 auto 8px;padding:0 8px;background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:#fff;pointer-events:none}
+.ride-meter-head{display:flex;align-items:center;justify-content:space-between;font-size:9px;font-weight:800;letter-spacing:.04em;color:#fff;text-shadow:0 1px 4px #000,0 1px 8px #000;margin:0 0 3px}
+#ride-meter-night{font-size:9px;padding:1px 6px;border-radius:99px;background:rgba(234,88,12,.82);color:#fff;text-shadow:none}
+.ride-meter-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:end}
+.ride-meter-cell,.ride-meter-cell.fixed{min-width:0;padding:0;background:transparent;border:0;border-radius:0;text-align:center}
+.ride-meter-label{font-size:clamp(10px,2.8vw,12px);color:#fff;font-weight:800;margin-bottom:1px;text-shadow:0 1px 4px #000,0 1px 8px #000;white-space:nowrap}
+.ride-meter-value{font-size:clamp(25px,7vw,34px);font-weight:900;line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap;color:#fff;text-shadow:0 2px 5px #000,0 1px 12px #000}
 .ride-meter-cell.fixed .ride-meter-value{color:#6ee7b7}
-.ride-meter-foot{display:flex;justify-content:space-between;align-items:center;margin-top:7px;font-size:12px;color:#e2e8f0;font-variant-numeric:tabular-nums}
-.ride-meter-foot b{font-size:15px;color:#fff}
-.ride-meter-sub{font-size:9px;color:#94a3b8;text-align:right;margin-top:2px}
-@media(max-width:380px){#ride-meter-overlay{top:62px;padding:8px 9px}.ride-meter-value{font-size:21px}}
+.ride-meter-foot{display:flex;justify-content:center;gap:18px;align-items:center;margin-top:3px;font-size:10px;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000}
+.ride-meter-foot b{font-size:12px;color:#fff}
+.ride-meter-sub{font-size:9px;color:#fff;text-align:center;margin-top:1px;text-shadow:0 1px 4px #000}
+@media(max-width:380px){#ride-meter-overlay{padding:0 4px;margin-bottom:6px}.ride-meter-grid{gap:8px}.ride-meter-value{font-size:25px}.ride-meter-label{font-size:10px}}
 
 </style>
 </head>
@@ -259,17 +258,6 @@ min-width: 140px;         /* ★ 100px から 140px にアップ（最低限の�
         <!-- Home Tab -->
         <section id="tab-home" class="tab-content active relative">
             <div id="map"></div>
-
-            <!-- 実車中だけ表示する半透明メーター -->
-            <div id="ride-meter-overlay" class="hidden" aria-live="polite">
-              <div class="ride-meter-head"><span><i class="fas fa-tachometer-alt mr-1"></i>実車メーター</span><span id="ride-meter-night" class="hidden">深夜割増</span></div>
-              <div class="ride-meter-grid">
-                <div class="ride-meter-cell"><div class="ride-meter-label">メーター運賃</div><div id="ride-meter-meter-fare" class="ride-meter-value">¥500</div></div>
-                <div class="ride-meter-cell fixed"><div class="ride-meter-label">事前確定運賃</div><div id="ride-meter-fixed-fare" class="ride-meter-value">¥600</div></div>
-              </div>
-              <div class="ride-meter-foot"><span><i class="fas fa-route mr-1"></i><b id="ride-meter-distance">0.00</b> km</span><span id="ride-meter-elapsed">00:00</span></div>
-              <div class="ride-meter-sub" id="ride-meter-gps-state">GPS距離を計測中</div>
-            </div>
 
             <div class="absolute top-4 left-4 z-[500] w-[150px] pointer-events-none">
     <div id="ranking-list" class="pointer-events-auto">
@@ -326,6 +314,16 @@ min-width: 140px;         /* ★ 100px から 140px にアップ（最低限の�
 
             <!-- Ride Controls (Floating) -->
             <div id="driver-controls" class="hidden absolute left-0 right-0 px-4 z-[950]">
+                <!-- 実車中の透明フローティングメーター：操作ボタンのすぐ上 -->
+                <div id="ride-meter-overlay" class="hidden" aria-live="polite">
+                  <div class="ride-meter-head"><span>運賃比較</span><span id="ride-meter-night" class="hidden">深夜割増</span></div>
+                  <div class="ride-meter-grid">
+                    <div class="ride-meter-cell"><div class="ride-meter-label">タクシーメーター運賃</div><div id="ride-meter-meter-fare" class="ride-meter-value">¥1,000</div></div>
+                    <div class="ride-meter-cell fixed"><div class="ride-meter-label">事前確定距離運賃</div><div id="ride-meter-fixed-fare" class="ride-meter-value">¥1,100</div></div>
+                  </div>
+                  <div class="ride-meter-foot"><span><i class="fas fa-route mr-1"></i><b id="ride-meter-distance">0.00</b> km</span><span id="ride-meter-elapsed">00:00</span></div>
+                  <div class="ride-meter-sub" id="ride-meter-gps-state">GPS距離を計測中</div>
+                </div>
                 <div class="glass-panel p-4 rounded-2xl shadow-2xl border-t-4 border-blue-500 flex items-center justify-between">
                     <div id="active-timer-container" class="invisible text-left flex-1">
                         <p class="text-[10px] text-red-500 font-bold flex items-center">実車中</p>
@@ -573,6 +571,7 @@ const db = firebase.firestore();
         let meterLastGpsText = 'GPS距離を計測中';
         let meterNightMode = 'AUTO'; // AUTO / ON / OFF（タクシーメーターと同じ深夜時間帯）
         const METER_BASE_FARE = 500;
+        const METER_DISPATCH_FEE = 500; // 乗車開始時点で迎車料金相当を含める
         const METER_BASE_DISTANCE = 1.027;
         const METER_DISTANCE_UNIT = 0.213;
         const METER_DISTANCE_ADD = 100;
@@ -604,12 +603,12 @@ const db = firebase.firestore();
           const steps=meterDistanceKm>METER_BASE_DISTANCE?Math.ceil((meterDistanceKm-METER_BASE_DISTANCE)/METER_DISTANCE_UNIT):0;
           // 深夜は距離条件を短縮せず、累積理論額に1.2倍を掛けて最後に10円未満切捨て。
           const raw=meterIsNight()?(METER_FIXED_BASE*METER_FIXED_COEFFICIENT)+(METER_FIXED_ADD*METER_FIXED_COEFFICIENT*steps):METER_FIXED_BASE+(METER_FIXED_ADD*steps);
-          return Math.floor(raw/10)*10;
+          return METER_DISPATCH_FEE + Math.floor(raw/10)*10;
         }
         function meterRecalculate(){
           const unit=meterIsNight()?(METER_DISTANCE_UNIT/1.2):METER_DISTANCE_UNIT;
           const steps=meterProgressKm>METER_BASE_DISTANCE?Math.ceil((meterProgressKm-METER_BASE_DISTANCE)/unit):0;
-          meterFare=METER_BASE_FARE+steps*METER_DISTANCE_ADD;
+          meterFare=METER_DISPATCH_FEE+METER_BASE_FARE+steps*METER_DISTANCE_ADD;
         }
         function meterUpdateUI(){
           const overlay=document.getElementById('ride-meter-overlay'); if(!overlay)return;
@@ -622,7 +621,7 @@ const db = firebase.firestore();
           document.getElementById('ride-meter-gps-state').textContent=meterLastGpsText;
         }
         function meterStart(){
-          meterSession++; meterDistanceKm=0; meterProgressKm=0; meterElapsedSeconds=0; meterFare=METER_BASE_FARE;
+          meterSession++; meterDistanceKm=0; meterProgressKm=0; meterElapsedSeconds=0; meterFare=METER_DISPATCH_FEE+METER_BASE_FARE;
           meterSpeedKmh=0; meterLastAccepted=null; meterLastRoutePoint=null; meterRouteBusy=false; meterPendingPoints=[]; meterLastGpsText='GPS距離を計測中';
           const overlay=document.getElementById('ride-meter-overlay'); if(overlay)overlay.classList.remove('hidden');
           if(currentLat!==null&&currentLng!==null) meterLastAccepted={lat:currentLat,lng:currentLng,ts:Date.now()};
