@@ -221,18 +221,19 @@ min-width: 140px;         /* ★ 100px から 140px にアップ（最低限の�
 
 
 /* 実車中の推定運賃フローティング表示：乗車ボタンの直上 */
-#ride-meter-overlay{position:relative;z-index:951;left:auto;top:auto;transform:none;display:block;box-sizing:border-box;width:100%;max-width:440px;margin:0 auto 8px;padding:8px 9px;background:rgba(75,85,99,.78);border:1px solid rgba(255,255,255,.38);border-radius:13px;box-shadow:0 3px 12px rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);color:#fff;pointer-events:none;overflow:hidden}
+#ride-meter-overlay.hidden{display:none !important}
+#ride-meter-overlay{position:relative;z-index:951;left:auto;top:auto;transform:none;display:block;box-sizing:border-box;width:100%;max-width:440px;margin:0 auto 8px;padding:8px 9px;background:rgba(75,85,99,.38);border:1px solid rgba(255,255,255,.30);border-radius:13px;box-shadow:0 2px 8px rgba(0,0,0,.16);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);color:#fff;pointer-events:none;overflow:hidden}
 .ride-meter-head{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:900;letter-spacing:.04em;color:#fff;text-shadow:0 1px 3px #0008;margin:0 0 6px}
 #ride-meter-night{font-size:9px;padding:2px 7px;border-radius:99px;background:rgba(234,88,12,.92);color:#fff;text-shadow:none}
-.ride-meter-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;align-items:stretch;width:100%}
-.ride-meter-cell,.ride-meter-cell.fixed{box-sizing:border-box;min-width:0;width:100%;padding:7px 4px 8px;background:rgba(31,41,55,.48);border:1px solid rgba(255,255,255,.68);border-radius:9px;text-align:center;overflow:hidden}
+.ride-meter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:stretch;width:100%;min-width:0}
+.ride-meter-cell{position:relative;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;min-width:0;width:100%;padding:7px 4px 8px;background:rgba(31,41,55,.24);border:1px solid rgba(255,255,255,.78);border-radius:9px;text-align:center;overflow:hidden}
 .ride-meter-label{font-size:clamp(9px,2.7vw,12px);line-height:1.25;min-height:2.5em;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;margin:0 0 4px;text-shadow:0 1px 3px #0009;white-space:normal;overflow-wrap:anywhere}
 .ride-meter-value{display:block;width:100%;font-size:clamp(19px,5.6vw,30px);font-weight:900;line-height:1.12;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap;color:#fff;text-shadow:0 1px 3px #0008;}
-.ride-meter-cell.fixed .ride-meter-value{color:#a7f3d0}
+.ride-meter-cell--fixed .ride-meter-value{color:#a7f3d0}
 .ride-meter-foot{display:flex;justify-content:center;gap:18px;align-items:center;margin-top:6px;font-size:10px;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #0008}
 .ride-meter-foot b{font-size:12px;color:#fff}
 .ride-meter-sub{font-size:9px;color:#fff;text-align:center;margin-top:3px;text-shadow:0 1px 3px #0008}
-@media(max-width:380px){#ride-meter-overlay{padding:7px 6px;margin-bottom:6px}.ride-meter-grid{gap:6px}.ride-meter-cell,.ride-meter-cell.fixed{padding:6px 2px}.ride-meter-value{font-size:clamp(17px,5.1vw,22px)}.ride-meter-label{font-size:9px}}
+@media(max-width:380px){#ride-meter-overlay{padding:7px 6px;margin-bottom:6px}.ride-meter-grid{gap:6px}.ride-meter-cell{padding:6px 2px}.ride-meter-value{font-size:clamp(16px,4.8vw,21px);letter-spacing:-.045em}.ride-meter-label{font-size:9px}}
 
 </style>
 </head>
@@ -319,7 +320,7 @@ min-width: 140px;         /* ★ 100px から 140px にアップ（最低限の�
                   <div class="ride-meter-head"><span>運賃比較（推定）</span><span id="ride-meter-night" class="hidden">深夜割増</span></div>
                   <div class="ride-meter-grid">
                     <div class="ride-meter-cell"><div class="ride-meter-label">タクシーメーター運賃</div><div id="ride-meter-meter-fare" class="ride-meter-value">¥1,000</div></div>
-                    <div class="ride-meter-cell fixed"><div class="ride-meter-label">事前確定距離運賃</div><div id="ride-meter-fixed-fare" class="ride-meter-value">¥1,100</div></div>
+                    <div class="ride-meter-cell ride-meter-cell--fixed"><div class="ride-meter-label">事前確定距離運賃</div><div id="ride-meter-fixed-fare" class="ride-meter-value">¥1,100</div></div>
                   </div>
                   <div class="ride-meter-foot"><span><i class="fas fa-route mr-1"></i><b id="ride-meter-distance">0.00</b> km</span><span id="ride-meter-elapsed">00:00</span></div>
                   <div class="ride-meter-sub" id="ride-meter-gps-state">GPS距離を計測中</div>
