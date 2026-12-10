@@ -2135,7 +2135,7 @@ function unlockNotificationAudio() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
     if (!notificationAudioContext) notificationAudioContext = new AudioContextClass();
-    if (notificationAudioContext.state === "suspended") {
+    if (notificationAudioContext.state !== "running") {
       notificationAudioContext.resume().then(() => {
         notificationAudioUnlocked = notificationAudioContext.state === "running";
       }).catch(() => {});
@@ -2147,23 +2147,30 @@ function unlockNotificationAudio() {
   }
 }
 
-// kind='chat' は短い2音、kind='event' は少し目立つ3音
-function playNotificationSound(kind) {
+// ユーザー操作のたびに音声を解放（ブラウザの自動再生制限対策）
+window.addEventListener("pointerdown", unlockNotificationAudio, { passive: true });
+window.addEventListener("keydown", unlockNotificationAudio);
+
+// 新着チャットは聞き取りやすい短い2音。AudioContext復帰後に再生する。
+async function playNotificationSound(kind) {
   try {
     unlockNotificationAudio();
     const ctx = notificationAudioContext;
-    if (!ctx || ctx.state !== "running") return; // 初回ユーザー操作前はブラウザ制限で再生しない
+    if (!ctx) return;
+    if (ctx.state !== "running") await ctx.resume();
+    if (ctx.state !== "running") return; // ユーザー操作前など再生不可の場合
+
     const now = ctx.currentTime;
     const notes = kind === "event"
       ? [{ f: 880, t: 0, d: 0.13 }, { f: 1175, t: 0.16, d: 0.13 }, { f: 1397, t: 0.32, d: 0.18 }]
-      : [{ f: 740, t: 0, d: 0.11 }, { f: 988, t: 0.13, d: 0.14 }];
+      : [{ f: 784, t: 0, d: 0.14 }, { f: 1046, t: 0.17, d: 0.18 }];
     notes.forEach(note => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(note.f, now + note.t);
       gain.gain.setValueAtTime(0.0001, now + note.t);
-      gain.gain.exponentialRampToValueAtTime(0.12, now + note.t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + note.t + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + note.t + note.d);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -2174,10 +2181,6 @@ function playNotificationSound(kind) {
     console.warn("通知音の再生に失敗しました:", e);
   }
 }
-
-// ブラウザの自動再生制限に対応するため、最初のタップ/クリックで音声を解放
-window.addEventListener("pointerdown", unlockNotificationAudio, { once: true, passive: true });
-window.addEventListener("keydown", unlockNotificationAudio, { once: true });
 
 // チャット機能
 let uid = localStorage.getItem("rideconnect_uid");
@@ -2305,6 +2308,7 @@ function renderChat(data) {
 
       // 初回同期では過去メッセージで鳴らさず、2回目以降の他人の新着だけ通知
       if (chatSyncInitialized && String(msg.uid) !== String(uid)) {
+        // 新着メッセージを受信した場合のみ通知音を鳴らす
         playNotificationSound("chat");
       }
       shownChatIds[id] = true;
@@ -2954,14 +2958,27 @@ function addNotification(msg) { notifications.push({ msg, timer: 120, alpha: 1 }
 function triggerShine(index) { shineEffect = { active: true, index, alpha: 1 }; }
 
 // 1. ページ読み込み時、またはデータ受信時に「裏側」で準備を済ませておく
+function syncRankingVisibilityWithPiP() {
+    const rankingCanvas = document.getElementById('ranking-canvas');
+    if (!rankingCanvas) return;
+    // PiP中は地図上のランキングだけ隠す。pip-video自体は隠さない。
+    rankingCanvas.style.visibility = document.pictureInPictureElement ? 'hidden' : 'visible';
+    rankingCanvas.style.pointerEvents = document.pictureInPictureElement ? 'none' : 'auto';
+}
+
 function setupPiP() {
     const pipVideo = document.getElementById('pip-video');
+    if (!pipVideo || !canvas || !canvas.captureStream) return;
     const stream = canvas.captureStream(30);
     pipVideo.srcObject = stream;
+    pipVideo.addEventListener('enterpictureinpicture', syncRankingVisibilityWithPiP);
+    pipVideo.addEventListener('leavepictureinpicture', syncRankingVisibilityWithPiP);
+    document.addEventListener('visibilitychange', syncRankingVisibilityWithPiP);
     // 裏で「再生状態」にしておく（透明なので見えません）
     pipVideo.play().catch(() => {
         console.log("自動再生はブロックされましたが、準備はOKです");
     });
+    syncRankingVisibilityWithPiP();
 }
 
 // 2. ボタンを押した時は「浮かせる」だけにする
@@ -3003,8 +3020,11 @@ setInterval(renderCanvas, 100);
 
 <div id="chat-panel">
     <div class="p-4 bg-blue-600 text-white flex justify-between items-center shadow-md">
-        <span class="font-bold"><i class="fas fa-comments mr-2"></i>チャット</span>
-        <button onclick="toggleChat()" class="text-2xl">&times;</button>
+        <div class="flex flex-col">
+            <span class="font-bold"><i class="fas fa-comments mr-2"></i>チャット</span>
+            <span class="text-[10px] text-blue-100 mt-1">メッセージ保存：最長5分間 ／ 表示・保存上限：最新50件</span>
+        </div>
+        <button onclick="toggleChat()" class="text-2xl" aria-label="チャットを閉じる">&times;</button>
     </div>
     
     <div id="chat-list" class="flex-1 overflow-y-auto p-4 bg-gray-50 space-y-3">
