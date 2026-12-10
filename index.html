@@ -219,9 +219,118 @@ min-width: 140px;         /* ★ 100px から 140px にアップ（最低限の�
 #tab-home > .absolute.top-4{top:46px !important;}
 
 
+
+
+/* 初回利用時の使用許諾画面 */
+#license-overlay{position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.96);display:flex;align-items:center;justify-content:center;padding:12px;}
+#license-overlay.license-hidden{display:none!important;}
+#license-panel{width:min(760px,100%);height:min(92vh,900px);background:#fff;border-radius:20px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 70px #0008;color:#1e293b;}
+#license-tabs{display:flex;gap:6px;padding:12px 14px 0;background:#f8fafc;overflow-x:auto;}
+#license-tabs button{flex:1;min-width:105px;padding:10px 8px;border-radius:10px 10px 0 0;background:#e2e8f0;color:#475569;font-size:12px;font-weight:800;white-space:nowrap;}
+#license-tabs button.active{background:#1d4ed8;color:#fff;}
+.license-content{display:none;overflow-y:auto;padding:18px 20px;line-height:1.75;font-size:13px;}
+.license-content.active{display:block;}
+.license-content h3{font-size:15px;font-weight:900;margin:16px 0 6px;color:#0f172a;}
+.license-content h3:first-child{margin-top:0;}
+.license-content p,.license-content li{margin-bottom:7px;}
+.license-content ul{padding-left:20px;list-style:disc;margin:6px 0 12px;}
+.license-content ol{padding-left:20px;list-style:decimal;margin:6px 0 12px;}
+#license-footer{padding:14px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #e2e8f0;background:#fff;}
+#license-accept{width:100%;padding:14px;border-radius:12px;background:#2563eb;color:#fff;font-weight:900;}
+#license-accept:disabled{background:#94a3b8;cursor:not-allowed;opacity:.7;}
+#license-decline{width:100%;padding:8px;margin-top:6px;color:#64748b;font-size:12px;font-weight:700;}
+@media(max-width:480px){#license-panel{height:96vh;border-radius:16px;} .license-content{padding:14px;font-size:12px;} #license-tabs{padding:9px 8px 0;} #license-tabs button{font-size:11px;}}
+
 </style>
 </head>
 <body class="bg-gray-100 font-sans overflow-hidden">
+
+<!-- 使用許諾・免責事項（同意するまでアプリ認証・データ取得を開始しない） -->
+<div id="license-overlay" role="dialog" aria-modal="true" aria-labelledby="license-title">
+  <div id="license-panel">
+    <div class="bg-slate-900 text-white p-5">
+      <div class="text-xs font-bold tracking-widest text-blue-300">RIDESHARE CONNECT PRO</div>
+      <h1 id="license-title" class="text-xl font-black mt-1">利用開始前の確認・使用許諾</h1>
+      <p class="text-xs text-slate-300 mt-2">アプリの内容、データの取り扱い、利用上の注意および免責事項を確認してください。</p>
+    </div>
+    <div id="license-tabs">
+      <button type="button" class="active" data-license-tab="overview">アプリの内容</button>
+      <button type="button" data-license-tab="terms">使用許諾・利用条件</button>
+      <button type="button" data-license-tab="data">データの取り扱い</button>
+      <button type="button" data-license-tab="disclaimer">免責事項</button>
+    </div>
+    <div class="flex-1 overflow-hidden">
+      <section class="license-content active h-full" data-license-content="overview">
+        <h3>1. 本アプリについて</h3>
+        <p>RideShare Connect Proは、ライドシェア等の営業活動を補助するための情報共有・記録・状況確認ツールです。主な機能は次のとおりです。</p>
+        <ul>
+          <li>地図上での自分および他の利用者の位置・稼働状況の表示</li>
+          <li>乗車開始・降車完了の操作、乗車時間の表示、売上金額の記録</li>
+          <li>乗車履歴・売上情報の表示、記録内容の修正・削除</li>
+          <li>営業状況・売上等のランキング表示</li>
+          <li>チャット等による利用者間の情報共有</li>
+          <li>需要予測・ヒートマップ、周辺イベント・鉄道運行情報等の参考情報表示</li>
+          <li>外部の売上管理ページや関連情報へのリンク・表示</li>
+        </ul>
+        <p>機能や表示内容は、アプリの更新、通信環境、外部サービスの仕様等により変更・停止する場合があります。</p>
+        <h3>2. 本アプリの位置づけ</h3>
+        <p>本アプリは営業活動を補助するためのツールであり、配車・乗客の紹介・運送契約の成立、売上や需要の発生、収益、稼働機会または営業成果を保証するものではありません。タクシーメーター、運賃計算・決済システム、法令上必要な記録・報告の代替として使用しないでください。</p>
+      </section>
+      <section class="license-content h-full" data-license-content="terms">
+        <h3>3. 使用許諾</h3>
+        <p>開発者は、利用者本人が適用される法令および本条件を守って本アプリを利用する範囲で、非独占的・譲渡不可の利用を許諾します。本アプリの著作権、プログラム、デザイン、名称その他の権利は、開発者または正当な権利者に帰属します。</p>
+        <h3>4. 利用者の遵守事項</h3>
+        <ul>
+          <li>道路交通法その他の法令、勤務先・所属組織の規則および関係する利用条件を守ること。</li>
+          <li>運転中に画面を注視したり、手で操作したりしないこと。安全な場所に停車してから操作すること。</li>
+          <li>第三者の個人情報、乗客を特定できる情報、秘密情報を、必要性・権限なく入力・投稿・共有しないこと。</li>
+          <li>他の利用者への嫌がらせ、虚偽情報の投稿、不正アクセス、サービス妨害を行わないこと。</li>
+          <li>本アプリの複製、改変、解析、再配布、販売、貸与、権利表示の削除等を、法令上認められる場合または権利者の許可がある場合を除き行わないこと。</li>
+          <li>自己のアカウント・端末を適切に管理し、第三者に不正利用させないこと。</li>
+        </ul>
+        <h3>5. 利用停止・変更</h3>
+        <p>開発者は、保守、障害、セキュリティ上の理由、外部サービスの変更その他必要がある場合、事前の通知なく機能の変更・一時停止・終了を行うことがあります。利用条件に違反する利用が確認された場合、利用を制限することがあります。</p>
+      </section>
+      <section class="license-content h-full" data-license-content="data">
+        <h3>6. 取得・送信される情報</h3>
+        <p>本アプリの機能を利用すると、入力・操作した情報および端末から取得した情報が処理されます。機能に応じて、次の情報が含まれます。</p>
+        <ul>
+          <li>位置情報・稼働状態：地図上の位置共有、稼働状況の表示等に使用します。</li>
+          <li>乗車・売上情報：乗車時刻、降車時刻、位置、入力した売上金額等を履歴・集計に使用します。</li>
+          <li>利用者情報：利用者が登録した表示名、認証に伴う識別情報等。</li>
+          <li>チャット等の投稿情報：他の利用者との情報共有に使用します。</li>
+        </ul>
+        <h3>7. 保存先・外部サービス</h3>
+        <p>本アプリは、機能提供のためFirebase（認証・データ保存等）、Google Apps Scriptおよび関連するGoogleサービス、地図・タイル配信サービス、外部の売上管理ページ等を利用します。情報はこれらのサービスへ送信・保存・表示される場合があります。位置情報や稼働状態は、共有機能を通じて他の利用者に表示される場合があります。</p>
+        <p>各外部サービスの障害、仕様変更、利用条件、プライバシーポリシー等は、それぞれの提供者の定めに従います。開発者が外部サービスの運用や保存期間を全面的に管理できるものではありません。</p>
+        <h3>8. 利用者による情報管理</h3>
+        <p>入力・共有する情報は必要最小限にしてください。第三者の個人情報や機密情報を入力しないでください。端末の紛失・共用端末での利用・ブラウザの保存データ等にも注意してください。データの保存・削除・バックアップの可否や反映時期は、機能および外部サービスの仕様に依存します。</p>
+      </section>
+      <section class="license-content h-full" data-license-content="disclaimer">
+        <h3>9. 情報の正確性・最新性</h3>
+        <p>地図、GPS位置、他の利用者の位置・稼働状況、需要予測、ランキング、イベント、鉄道運行情報、売上集計等は、通信状況、GPS精度、入力内容、更新間隔、外部データの内容等により、遅延・誤差・欠落・不一致が生じる場合があります。表示情報の完全性、正確性、最新性、有用性を保証しません。必ず公式情報や現地の状況を確認し、利用者自身の判断で行動してください。</p>
+        <h3>10. 安全・法令遵守</h3>
+        <p>本アプリの情報を根拠に、交通規制、運行情報、営業可否、運賃、契約、配車等を判断しないでください。適用される法令、許認可、会社・所属先の規則、公式な案内を利用者自身で確認してください。運転中の操作・画面注視による事故等を防ぐため、操作は安全な場所に停車して行ってください。</p>
+        <h3>11. 免責事項</h3>
+        <p>開発者は、法令上認められる範囲で、本アプリの利用または利用不能、表示情報の誤り・遅延・停止、データの消失・破損、通信障害、外部サービスの障害、利用者間のトラブル等により利用者または第三者に生じた損害について、責任を負いません。</p>
+        <p>ただし、開発者の故意または重大な過失による場合、その他適用法令により免責・責任制限が認められない場合は、この限りではありません。消費者契約法その他の強行法規により無効となる条項は、その法令に従って取り扱われます。</p>
+        <h3>12. 条件の変更</h3>
+        <p>本条件は、法令改正、機能追加・変更、運用上の必要等に応じて改定される場合があります。重要な変更時には、アプリ上で再度確認・同意を求めることがあります。</p>
+        <p class="text-xs text-slate-500 mt-4">制定・更新日：2026年12月10日</p>
+      </section>
+    </div>
+    <div id="license-footer">
+      <label class="flex items-start gap-3 text-sm font-bold text-slate-800 cursor-pointer">
+        <input id="license-checkbox" type="checkbox" class="w-5 h-5 mt-0.5 shrink-0 accent-blue-600">
+        <span>上記のアプリ内容、使用許諾・利用条件、データの取り扱いおよび免責事項を確認し、同意して利用します。</span>
+      </label>
+      <button id="license-accept" type="button" disabled>同意してアプリを利用する</button>
+      <button id="license-decline" type="button">同意しない（アプリを利用せず終了）</button>
+      <p class="text-[10px] text-center text-slate-400 mt-1">同意状態はこのブラウザに保存されます。ブラウザのデータ削除・別端末では再確認が必要です。</p>
+    </div>
+  </div>
+</div>
+
 <div id="impactTicker" class="impact-error"><span class="impact-label">周辺情報</span><button type="button" id="impactTickerButton" onclick="showImpactDetails()"><span id="impactTickerText">周辺イベント・鉄道情報を確認しています…</span></button></div>
 
     <header class="bg-slate-800 text-white p-3 flex justify-between items-center shadow-md relative z-[1100]">
@@ -598,47 +707,82 @@ async function initApp() {
     console.log("initApp完了");
 }
 
-    auth.onAuthStateChanged(async (u) => {
+    // 使用許諾に同意するまでは認証・地図初期化・売上取得を開始しない
+    const LICENSE_VERSION = '2026-12-10-v1';
+    const LICENSE_STORAGE_KEY = 'rideconnect_license_acceptance';
+    let licenseAccepted = localStorage.getItem(LICENSE_STORAGE_KEY) === LICENSE_VERSION;
+    let pendingAuthUser = null;
 
-    if (u) {
+    async function handleAuthStateChanged(u) {
+        if (u) {
+            user = u;
+            localStorage.setItem("rideconnect_uid", u.uid);
+            initMap();
+            initNumpad();
+            loadSalesFromGAS();
 
-        user = u;
+            document.getElementById('btn-pay-cancel').addEventListener('click', function() {
+                console.log("戻る押された");
+                driverStatus = "vacant";
+                isDriving = false;
+                broadcastEvent('silent_end');
+                sendLocationToGAS();
+            });
 
-        localStorage.setItem("rideconnect_uid", u.uid);
-
-        initMap();
-        initNumpad();
-        loadSalesFromGAS();
-
-        // ★ここに追加
-        document.getElementById('btn-pay-cancel')
-.addEventListener('click', function() {
-
-    console.log("戻る押された");
-
-    driverStatus = "vacant";
-    isDriving = false;
-
-    broadcastEvent('silent_end');
-    sendLocationToGAS();
-});
-
-        document.getElementById('auth-loading-ui').classList.add('hidden');
-
-        if (userName) {
-            updateNameDisplay();
-            document.getElementById('start-shift-ui').classList.remove('hidden');
+            document.getElementById('auth-loading-ui').classList.add('hidden');
+            if (userName) {
+                updateNameDisplay();
+                document.getElementById('start-shift-ui').classList.remove('hidden');
+            } else {
+                document.getElementById('registration-ui').classList.remove('hidden');
+            }
         } else {
-            document.getElementById('registration-ui').classList.remove('hidden');
+            await auth.signInAnonymously();
         }
-
-    } else {
-
-        await auth.signInAnonymously();
-
     }
 
-});
+    auth.onAuthStateChanged(async (u) => {
+        if (!licenseAccepted) {
+            pendingAuthUser = u;
+            return;
+        }
+        await handleAuthStateChanged(u);
+    });
+
+    // 使用許諾画面の制御
+    (function initLicenseScreen() {
+        const overlay = document.getElementById('license-overlay');
+        const checkbox = document.getElementById('license-checkbox');
+        const accept = document.getElementById('license-accept');
+        const decline = document.getElementById('license-decline');
+        const tabButtons = overlay.querySelectorAll('[data-license-tab]');
+        const sections = overlay.querySelectorAll('[data-license-content]');
+
+        function closeTab(target) {
+            tabButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.licenseTab === target));
+            sections.forEach(section => section.classList.toggle('active', section.dataset.licenseContent === target));
+        }
+        tabButtons.forEach(btn => btn.addEventListener('click', () => closeTab(btn.dataset.licenseTab)));
+        checkbox.addEventListener('change', () => { accept.disabled = !checkbox.checked; });
+
+        if (licenseAccepted) {
+            overlay.classList.add('license-hidden');
+            return;
+        }
+
+        accept.addEventListener('click', async () => {
+            if (!checkbox.checked || licenseAccepted) return;
+            licenseAccepted = true;
+            try { localStorage.setItem(LICENSE_STORAGE_KEY, LICENSE_VERSION); }
+            catch (e) { alert('同意状態を保存できません。ブラウザの保存設定を確認してください。'); licenseAccepted = false; return; }
+            overlay.classList.add('license-hidden');
+            await handleAuthStateChanged(pendingAuthUser);
+        });
+
+        decline.addEventListener('click', () => {
+            alert('使用許諾に同意されなかったため、アプリは利用できません。この画面を閉じてください。');
+        });
+    })();
     
  
 
@@ -2639,6 +2783,8 @@ CanvasRenderingContext2D.prototype.fillRoundedRect = function(x, y, w, h, r) {
 
 // --- 1. データ取得 (4項目すべて集計) ---
 async function fetchRankingWithDelay() {
+    // 使用許諾に同意するまではランキング情報を外部取得しない
+    if (typeof licenseAccepted !== 'undefined' && !licenseAccepted) return;
     const jitter = Math.random() * 10000;
     setTimeout(async () => {
         try {
