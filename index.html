@@ -385,31 +385,61 @@ min-width: 140px;         /* ★ 100px から 140px にアップ（最低限の�
         <div id="calendar-grid" class="calendar-grid"></div>
     </div>
 
-<div class="bg-white rounded-2xl shadow-sm mb-4 border border-slate-100 overflow-hidden">
-    <iframe 
-        src="https://ryu2kiaora-rgb.github.io/RYU/rideshare/" 
+<div id="external-app-frame-wrap" class="bg-white rounded-2xl shadow-sm mb-4 border border-slate-100 overflow-hidden" style="width:100%; min-height:600px; position:relative;">
+    <iframe
+        src="https://ryu2kiaora-rgb.github.io/RYU/rideshare/"
         id="external-app-frame"
-        style="width:100%; border:none;"
+        title="ライドシェア売上管理"
+        loading="eager"
+        scrolling="auto"
+        style="display:block; width:100%; height:600px; min-height:600px; border:0; opacity:1; visibility:visible; transform:translateZ(0);"
         onload="resizeIframe(this)">
     </iframe>
 </div>
 
 <script>
+// iframeは別オリジンのため中身の高さを直接読めない。
+// タブを開いた直後に幅をわずかに変えて戻し、埋め込み先にもresizeを発生させて再描画させる。
 function resizeIframe(iframe) {
-    try {
-        // iframe の中身の高さを取得してセット
-        iframe.style.height = iframe.contentWindow.document.body.scrollHeight + 'px';
-    } catch(e) {
-        // 他ドメインの場合は同一ドメイン制限で取得できないので固定高さ
-        iframe.style.height = '600px';
-    }
+    if (!iframe) return;
+    iframe.style.display = 'block';
+    iframe.style.width = '100%';
+    iframe.style.height = '600px';
+    iframe.style.minHeight = '600px';
+    iframe.style.visibility = 'visible';
+    iframe.style.transform = 'translateZ(0)';
 }
 
-// ウィンドウリサイズ時にも対応
-window.addEventListener('resize', () => {
+let salesIframeRefreshQueued = false;
+function refreshSalesIframeLayout() {
     const iframe = document.getElementById('external-app-frame');
-    resizeIframe(iframe);
-});
+    const tab = document.getElementById('tab-sales');
+    if (!iframe || !tab || !tab.classList.contains('active') || salesIframeRefreshQueued) return;
+    salesIframeRefreshQueued = true;
+
+    requestAnimationFrame(() => {
+        const originalWidth = '100%';
+        // 一度だけ幅を変化させ、iframe内部のviewport resizeと再描画を促す
+        iframe.style.width = '99.9%';
+        void iframe.offsetWidth;
+        requestAnimationFrame(() => {
+            iframe.style.width = originalWidth;
+            iframe.style.height = '601px';
+            void iframe.offsetHeight;
+            requestAnimationFrame(() => {
+                iframe.style.height = '600px';
+                iframe.style.visibility = 'visible';
+                iframe.style.opacity = '1';
+                iframe.style.transform = 'translateZ(0)';
+                salesIframeRefreshQueued = false;
+            });
+        });
+    });
+}
+
+window.addEventListener('resize', refreshSalesIframeLayout, { passive: true });
+window.addEventListener('orientationchange', () => setTimeout(refreshSalesIframeLayout, 250), { passive: true });
+window.addEventListener('pageshow', () => setTimeout(refreshSalesIframeLayout, 150));
 </script>
     
     <div id="today-summary-section" class="bg-blue-50 border border-blue-100 rounded-2xl p-4 mb-4">
@@ -1875,9 +1905,14 @@ function getBusinessTimestamp(log){
 
     if(tab === 'home' && map) setTimeout(() => map.invalidateSize(), 200);
 
-    // 売上タブを開いたときにGASから再取得
+    // 売上タブを開いたときにGASから再取得し、表示完了後にiframeを再レイアウト
     if (tab === 'sales') {
         loadSalesFromGAS();
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => refreshSalesIframeLayout());
+        });
+        setTimeout(refreshSalesIframeLayout, 180);
+        setTimeout(refreshSalesIframeLayout, 650);
     }
 }
 
