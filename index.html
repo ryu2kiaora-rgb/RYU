@@ -4,6 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>RideShare Connect Pro - Saving Mode</title>
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="RideShare Connect">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
@@ -235,6 +244,12 @@ min-width: 140px;         /* ★ 100px から 140px にアップ（最低限の�
 .ride-meter-sub{font-size:9px;color:#fff;text-align:center;margin-top:3px;text-shadow:0 1px 3px #0008}
 @media(max-width:380px){#ride-meter-overlay{padding:7px 6px;margin-bottom:6px}.ride-meter-grid{gap:6px}.ride-meter-cell{padding:6px 2px}.ride-meter-value{font-size:clamp(16px,4.8vw,21px);letter-spacing:-.045em}.ride-meter-label{font-size:9px}}
 
+
+/* PWA install guide */
+#pwa-install-card{border:1px solid #dbeafe}
+#pwa-guide-modal{z-index:6000}
+#pwa-guide-modal .pwa-step{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px}
+@media (display-mode: standalone){.pwa-browser-only{display:none!important}}
 </style>
 </head>
 <body class="bg-gray-100 font-sans overflow-hidden">
@@ -422,6 +437,20 @@ window.addEventListener('resize', () => {
         <!-- Settings Tab -->
         <section id="tab-settings" class="tab-content overflow-y-auto p-6 bg-slate-50">
             <h2 class="text-xl font-bold mb-6">設定</h2>
+            <div id="pwa-install-card" class="bg-white p-4 rounded-2xl shadow-sm mb-4 max-w-md text-left">
+                <div class="flex items-center gap-3 mb-3">
+                    <img src="./icons/icon-192.png" alt="RideShare Connect アイコン" class="w-12 h-12 rounded-xl">
+                    <div class="min-w-0"><div class="font-bold text-slate-800">アプリとしてインストール</div><p class="text-[11px] text-slate-500">ホーム画面からすぐに起動できます</p></div>
+                </div>
+                <button id="pwa-install-button" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl mb-2 pwa-browser-only">
+                    <i class="fas fa-download mr-2"></i>インストール
+                </button>
+                <button id="pwa-guide-button" class="w-full bg-slate-100 text-slate-700 font-bold py-3 rounded-xl">
+                    <i class="fas fa-circle-info mr-2"></i>利用者向けインストール手順
+                </button>
+                <p id="pwa-install-status" class="text-[10px] text-slate-500 mt-2">インストールにはHTTPSで公開されたURLが必要です。</p>
+            </div>
+
             <div class="bg-white p-5 rounded-2xl shadow-sm space-y-6 max-w-md border border-slate-100 text-left">
                 <div>
                     <label class="block text-[10px] text-slate-400 font-bold mb-1 ml-1">表示名</label>
@@ -457,6 +486,19 @@ window.addEventListener('resize', () => {
             <i class="fas fa-cog text-lg"></i><span class="text-[10px] mt-1">設定</span>
         </button>
     </nav>
+
+    <!-- PWA install guide modal -->
+    <div id="pwa-guide-modal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-3">
+        <div class="bg-white rounded-2xl w-full max-w-md max-h-[88vh] overflow-y-auto p-5 shadow-2xl">
+            <div class="flex justify-between items-center mb-3"><h3 class="text-lg font-black text-slate-800">アプリのインストール方法</h3><button id="pwa-guide-close" class="text-slate-500 text-2xl px-2" aria-label="閉じる">&times;</button></div>
+            <p class="text-xs text-slate-600 mb-4">RideShare Connectをホーム画面に追加すると、アイコンからアプリのように起動できます。</p>
+            <div class="pwa-step mb-3"><h4 class="font-bold text-sm mb-2"><i class="fab fa-android text-green-600 mr-2"></i>Android（Chrome）</h4><ol class="list-decimal pl-5 text-xs leading-6 text-slate-700"><li>RideShare ConnectのページをChromeで開きます。</li><li>画面の「インストール」を押します。表示されない場合は右上の「︙」を押します。</li><li>「アプリをインストール」または「ホーム画面に追加」を選びます。</li><li>確認画面で「インストール」を押すと完了です。</li></ol></div>
+            <div class="pwa-step mb-3"><h4 class="font-bold text-sm mb-2"><i class="fab fa-apple text-slate-700 mr-2"></i>iPhone／iPad（Safari）</h4><ol class="list-decimal pl-5 text-xs leading-6 text-slate-700"><li>SafariでRideShare Connectのページを開きます。</li><li>画面下（または上）の共有ボタン（四角から上向き矢印）を押します。</li><li>メニューをスクロールして「ホーム画面に追加」を選びます。</li><li>必要に応じて「Webアプリとして開く」をオンにし、「追加」を押します。</li></ol><p class="text-[10px] text-slate-500 mt-2">※iPhoneではSafariから操作してください。他のブラウザでは追加方法が異なる場合があります。</p></div>
+            <div class="pwa-step mb-3"><h4 class="font-bold text-sm mb-2">インストールできない場合</h4><ul class="list-disc pl-5 text-xs leading-6 text-slate-700"><li>HTTPSで公開されたページを使用してください。</li><li>GitHub Pagesの場合は、公開設定が完了しているか確認してください。</li><li>ブラウザを最新版に更新して、ページを再読み込みしてください。</li></ul></div>
+            <p class="text-[10px] text-amber-700 bg-amber-50 rounded-lg p-3">通信が必要な機能（地図、GPS共有、売上同期、チャット、周辺情報など）は、オフラインでは利用できません。通信が戻ってから再読み込みしてください。</p>
+            <button id="pwa-guide-ok" class="w-full bg-slate-800 text-white font-bold py-3 rounded-xl mt-4">閉じる</button>
+        </div>
+    </div>
 
     <!-- Payment Modal -->
     <div id="modal-payment" class="hidden fixed inset-0 bg-black/60 z-[3000] flex items-center justify-center p-4">
@@ -3137,6 +3179,54 @@ async function refreshImpactTicker(){
 // GPS初期化に少し時間がかかる場合があるため、遅延実行と15分周期で更新
 setTimeout(refreshImpactTicker,5000);
 setInterval(refreshImpactTicker,15*60*1000);
+</script>
+
+
+<script>
+// PWA: install prompt, user guide and service worker registration
+(() => {
+  let deferredInstallPrompt = null;
+  const installBtn = document.getElementById('pwa-install-button');
+  const guideModal = document.getElementById('pwa-guide-modal');
+  const statusEl = document.getElementById('pwa-install-status');
+  const openGuide = () => guideModal && guideModal.classList.remove('hidden');
+  const closeGuide = () => guideModal && guideModal.classList.add('hidden');
+  document.getElementById('pwa-guide-button')?.addEventListener('click', openGuide);
+  document.getElementById('pwa-guide-close')?.addEventListener('click', closeGuide);
+  document.getElementById('pwa-guide-ok')?.addEventListener('click', closeGuide);
+  guideModal?.addEventListener('click', e => { if (e.target === guideModal) closeGuide(); });
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (isStandalone && statusEl) statusEl.textContent = 'インストール済みです。ホーム画面のアイコンから起動できます。';
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault(); deferredInstallPrompt = event;
+    if (installBtn) installBtn.classList.remove('hidden');
+    if (statusEl) statusEl.textContent = 'この端末ではボタンからインストールできます。';
+  });
+  installBtn?.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) {
+      openGuide();
+      if (statusEl) statusEl.textContent = 'このブラウザでは自動インストールを開始できません。上の手順をご確認ください。';
+      return;
+    }
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+  });
+  window.addEventListener('appinstalled', () => {
+    if (statusEl) statusEl.textContent = 'インストールが完了しました。ホーム画面から起動できます。';
+    if (installBtn) installBtn.classList.add('hidden');
+  });
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js', {scope: './'})
+        .then(reg => {
+          if (reg.waiting) console.info('PWA update is waiting to activate.');
+          reg.addEventListener('updatefound', () => console.info('RideShare Connect update is downloading.'));
+        })
+        .catch(err => console.warn('Service Worker registration failed:', err));
+    });
+  }
+})();
 </script>
 
 </body>
