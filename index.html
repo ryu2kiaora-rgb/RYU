@@ -467,6 +467,40 @@ window.addEventListener('pageshow', () => setTimeout(refreshSalesIframeLayout, 1
         <!-- Settings Tab -->
         <section id="tab-settings" class="tab-content overflow-y-auto p-6 bg-slate-50">
             <h2 class="text-xl font-bold mb-6">設定</h2>
+            <div id="group-management-card" class="bg-white p-5 rounded-2xl shadow-sm mb-4 max-w-md border border-blue-100 text-left space-y-4">
+                <div class="flex items-center justify-between">
+                    <div><h3 class="font-black text-slate-800">グループ管理</h3><p class="text-[10px] text-slate-500">ランキング・GPS位置共有・チャットの共有範囲</p></div>
+                    <span id="group-role-badge" class="text-[10px] bg-slate-100 text-slate-600 px-2 py-1 rounded-full">未参加</span>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 space-y-2">
+                    <label class="block text-xs font-bold text-slate-600">現在のグループ</label>
+                    <select id="group-select" class="w-full border rounded-lg p-3 text-sm bg-white"><option value="">グループ未選択</option></select>
+                    <p id="group-current-info" class="text-[11px] text-slate-500">グループを作成するか、招待コードで参加してください。</p>
+                    <p id="group-invite-info" class="text-xs font-bold text-blue-700"></p>
+                </div>
+                <div class="border-t pt-3 space-y-2">
+                    <h4 class="text-sm font-bold text-slate-700">新しいグループを作成</h4>
+                    <input id="group-create-name" class="w-full border rounded-lg p-3 text-sm" maxlength="40" placeholder="グループ名">
+                    <input id="group-create-password" type="password" class="w-full border rounded-lg p-3 text-sm" minlength="8" placeholder="招待パスワード（8文字以上）">
+                    <button id="group-create-btn" class="w-full bg-blue-600 text-white font-bold rounded-lg py-3 text-sm">グループを作成</button>
+                </div>
+                <div class="border-t pt-3 space-y-2">
+                    <h4 class="text-sm font-bold text-slate-700">招待コードで参加</h4>
+                    <input id="group-join-code" class="w-full border rounded-lg p-3 text-sm uppercase" maxlength="8" placeholder="招待コード（8文字）">
+                    <input id="group-join-password" type="password" class="w-full border rounded-lg p-3 text-sm" placeholder="招待パスワード">
+                    <button id="group-join-btn" class="w-full bg-emerald-600 text-white font-bold rounded-lg py-3 text-sm">このグループに参加</button>
+                </div>
+                <div id="group-admin-panel" class="hidden border-t pt-3 space-y-3">
+                    <h4 class="text-sm font-bold text-slate-700">管理者メニュー</h4>
+                    <div id="group-members-list" class="space-y-2"></div>
+                    <div class="bg-slate-50 rounded-xl p-3 space-y-2">
+                        <label class="text-xs font-bold text-slate-600">招待パスワードを変更</label>
+                        <input id="group-new-password" type="password" minlength="8" class="w-full border rounded-lg p-3 text-sm" placeholder="新しいパスワード（8文字以上）">
+                        <button id="group-change-password-btn" class="w-full bg-slate-800 text-white rounded-lg py-2 text-xs font-bold">パスワードを変更</button>
+                    </div>
+                </div>
+                <p id="group-status" class="text-xs text-slate-500" aria-live="polite"></p>
+            </div>
             <div id="pwa-install-card" class="bg-white p-4 rounded-2xl shadow-sm mb-4 max-w-md text-left">
                 <div class="flex items-center gap-3 mb-3">
                     <img src="./icons/icon-192.png" alt="RideShare Connect アイコン" class="w-12 h-12 rounded-xl">
@@ -616,6 +650,147 @@ const GAS_URL = "https://script.google.com/macros/s/AKfycbzkqyeRKJ4RCDL5O3uXJQ9f
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
+
+// ===== グループ管理・GAS認証 =====
+let activeGroupId = localStorage.getItem("rideconnect_groupId") || "";
+let activeGroupName = localStorage.getItem("rideconnect_groupName") || "";
+let myGroups = [];
+let groupUiReady = false;
+
+async function getFirebaseIdToken() {
+    if (!user) throw new Error("Firebaseログインが完了していません。");
+    return await user.getIdToken();
+}
+async function gasGroupGet(mode, params = {}, includeGroup = true) {
+    // 認証トークンをURLに載せずPOST本文で送信
+    const postMode = mode === "chat" ? "chatGet" : mode;
+    return await gasAuthPost({ mode: postMode, ...params }, includeGroup);
+}
+async function gasAuthPost(payload, includeGroup = true) {
+    const token = await getFirebaseIdToken();
+    const body = { ...payload, idToken: token, displayName: userName || "" };
+    if (includeGroup && !body.groupId) body.groupId = activeGroupId;
+    const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(body) });
+    const raw = await res.text();
+    let data;
+    try { data = JSON.parse(raw); } catch (_) { data = { ok: res.ok, message: raw }; }
+    if (!res.ok || data?.ok === false) throw new Error(data?.error || "GAS通信に失敗しました。");
+    return data;
+}
+function setGroupStatus(message, isError = false) {
+    const el = document.getElementById("group-status");
+    if (el) { el.textContent = message; el.className = "text-xs " + (isError ? "text-red-600" : "text-slate-500"); }
+}
+function renderGroupSelector() {
+    const select = document.getElementById("group-select");
+    if (!select) return;
+    select.innerHTML = "";
+    if (!myGroups.length) {
+        const op = document.createElement("option"); op.value = ""; op.textContent = "グループ未参加"; select.appendChild(op);
+    } else {
+        myGroups.forEach(g => { const op=document.createElement("option"); op.value=g.groupId; op.textContent=g.name + (g.role === "admin" ? "（管理者）" : ""); select.appendChild(op); });
+        select.value = activeGroupId;
+    }
+    const current = myGroups.find(g => g.groupId === activeGroupId);
+    const info = document.getElementById("group-current-info");
+    const badge = document.getElementById("group-role-badge");
+    const invite = document.getElementById("group-invite-info");
+    const admin = document.getElementById("group-admin-panel");
+    if (info) info.textContent = current ? `${current.memberCount}人が参加中` : "グループを作成するか、招待コードで参加してください。";
+    if (badge) badge.textContent = current ? (current.role === "admin" ? "管理者" : "メンバー") : "未参加";
+    if (invite) invite.textContent = current ? `招待コード：${current.inviteCode}` : "";
+    if (admin) admin.classList.toggle("hidden", !current || current.role !== "admin");
+    if (current && current.role === "admin") loadGroupMembers().catch(e => setGroupStatus(e.message,true));
+}
+async function loadMyGroups() {
+    const data = await gasGroupGet("groupListMine", {}, false);
+    myGroups = Array.isArray(data) ? data : [];
+    if (!myGroups.some(g => g.groupId === activeGroupId)) activeGroupId = myGroups.length ? myGroups[0].groupId : "";
+    const current = myGroups.find(g => g.groupId === activeGroupId);
+    activeGroupName = current ? current.name : "";
+    if (activeGroupId) {
+        localStorage.setItem("rideconnect_groupId", activeGroupId);
+        localStorage.setItem("rideconnect_groupName", activeGroupName);
+    } else {
+        localStorage.removeItem("rideconnect_groupId"); localStorage.removeItem("rideconnect_groupName");
+    }
+    renderGroupSelector();
+    return myGroups;
+}
+async function loadGroupMembers() {
+    if (!activeGroupId) return;
+    const list = await gasGroupGet("groupMembers");
+    const box = document.getElementById("group-members-list");
+    if (!box) return;
+    box.innerHTML = "";
+    list.forEach(m => {
+        const row=document.createElement("div"); row.className="flex items-center justify-between gap-2 border rounded-lg p-2";
+        const label=document.createElement("div"); label.className="min-w-0";
+        const name=document.createElement("div"); name.className="text-xs font-bold text-slate-700"; name.textContent=(m.name || "未設定") + (m.role === "admin" ? "（管理者）" : "");
+        const uid=document.createElement("div"); uid.className="text-[9px] text-slate-400 break-all"; uid.textContent=m.uid;
+        label.append(name,uid); row.appendChild(label);
+        if (m.role !== "admin" && m.uid !== user.uid) {
+            const btn=document.createElement("button"); btn.className="text-[10px] bg-red-50 text-red-600 px-3 py-2 rounded-lg font-bold"; btn.textContent="削除";
+            btn.onclick=()=>removeGroupMember(m.uid); row.appendChild(btn);
+        }
+        box.appendChild(row);
+    });
+}
+async function removeGroupMember(uid) {
+    if (!confirm("このメンバーをグループから削除しますか？")) return;
+    try { await gasAuthPost({mode:"groupRemoveMember",groupId:activeGroupId,targetUid:uid},false); await loadGroupMembers(); await loadMyGroups(); setGroupStatus("メンバーを削除しました。"); }
+    catch(e) { setGroupStatus(e.message,true); }
+}
+async function createGroupFromUI() {
+    const name=document.getElementById("group-create-name").value.trim();
+    const password=document.getElementById("group-create-password").value;
+    try {
+        setGroupStatus("グループを作成しています…");
+        const data=await gasAuthPost({mode:"groupCreate",name,password},false);
+        activeGroupId=data.groupId; activeGroupName=data.name;
+        document.getElementById("group-create-name").value=""; document.getElementById("group-create-password").value="";
+        await loadMyGroups(); setGroupStatus(`作成しました。招待コード ${data.inviteCode} と設定したパスワードを招待者に共有してください。`);
+        resetGroupScopedUi();
+    } catch(e) { setGroupStatus(e.message,true); }
+}
+async function joinGroupFromUI() {
+    const inviteCode=document.getElementById("group-join-code").value.trim().toUpperCase();
+    const password=document.getElementById("group-join-password").value;
+    try {
+        setGroupStatus("グループを確認しています…");
+        const data=await gasAuthPost({mode:"groupJoin",inviteCode,password},false);
+        activeGroupId=data.groupId; activeGroupName=data.name;
+        document.getElementById("group-join-code").value=""; document.getElementById("group-join-password").value="";
+        await loadMyGroups(); setGroupStatus(`${data.name} に参加しました。`); resetGroupScopedUi();
+    } catch(e) { setGroupStatus(e.message,true); }
+}
+async function changeGroupPasswordFromUI() {
+    const password=document.getElementById("group-new-password").value;
+    try {
+        await gasAuthPost({mode:"groupChangePassword",groupId:activeGroupId,password},false);
+        document.getElementById("group-new-password").value=""; setGroupStatus("招待パスワードを変更しました。");
+    } catch(e) { setGroupStatus(e.message,true); }
+}
+function resetGroupScopedUi() {
+    lastSyncTime=0; shownChatIds={}; shownEvents={};
+    Object.keys(otherMarkers).forEach(id=>{ if(map&&otherMarkers[id]) map.removeLayer(otherMarkers[id]); delete otherMarkers[id]; delete lastPositions[id]; });
+    const count=document.getElementById("online-count"); if(count) count.textContent="0";
+    if (activeGroupId) { sendLocationToGAS(); fetchDrivers(); syncAll(); }
+    if (typeof fetchRankingWithDelay === "function") fetchRankingWithDelay();
+}
+function setupGroupUI() {
+    if (groupUiReady) return; groupUiReady=true;
+    document.getElementById("group-create-btn")?.addEventListener("click",createGroupFromUI);
+    document.getElementById("group-join-btn")?.addEventListener("click",joinGroupFromUI);
+    document.getElementById("group-change-password-btn")?.addEventListener("click",changeGroupPasswordFromUI);
+    document.getElementById("group-select")?.addEventListener("change",async e=>{
+        if (isShiftActive) { alert("シフト中はグループを切り替えられません。シフト終了後に変更してください。"); e.target.value=activeGroupId; return; }
+        activeGroupId=e.target.value; const g=myGroups.find(x=>x.groupId===activeGroupId); activeGroupName=g?g.name:"";
+        if(activeGroupId){localStorage.setItem("rideconnect_groupId",activeGroupId);localStorage.setItem("rideconnect_groupName",activeGroupName);}else{localStorage.removeItem("rideconnect_groupId");localStorage.removeItem("rideconnect_groupName");}
+        renderGroupSelector(); resetGroupScopedUi();
+    });
+}
+
 
         // State
         let isShiftActive = false;
@@ -773,39 +948,21 @@ function calcDistance(lat1, lon1, lat2, lon2) {
     return R * c;
 }
 function sendToGAS(data, logId){
+    if (!activeGroupId) { alert("乗車記録を保存するには、先にグループを作成または参加してください。"); return; }
     const pickupDate = new Date(data.pickupTime);
-
-    // カレンダー日付生成
-    const dateStr = pickupDate.getFullYear() + "-" +
-                    String(pickupDate.getMonth()+1).padStart(2,'0') + "-" +
-                    String(pickupDate.getDate()).padStart(2,'0');
-
-    fetch(GAS_URL,{
-        method:"POST",
-        body:JSON.stringify({
-            mode: "add",
-            logId: logId,
-            driverId: user.uid,
-            userName: userName,
-            date: dateStr,
-            weekday: pickupDate.getDay(),
-            hour: pickupDate.getHours(),
-            minute: pickupDate.getMinutes(),
-            pickupLat: data.startLat,
-            pickupLng: data.startLng,
-            pickupTime: data.pickupTime,
-            dropLat: data.endLat,
-            dropLng: data.endLng,
-            dropTime: Date.now(),
-            amount: data.amount,
-            duration: Math.round((Date.now() - data.pickupTime)/1000/60*100)/100,
-            distance: calcDistance(data.startLat,data.startLng,data.endLat,data.endLng)
-        })
-    });
+    const dateStr = pickupDate.getFullYear() + "-" + String(pickupDate.getMonth()+1).padStart(2,'0') + "-" + String(pickupDate.getDate()).padStart(2,'0');
+    gasAuthPost({
+        mode:"add", groupId:activeGroupId, logId:logId, driverId:user.uid, userName:userName,
+        date:dateStr, weekday:pickupDate.getDay(), hour:pickupDate.getHours(), minute:pickupDate.getMinutes(),
+        pickupLat:data.startLat, pickupLng:data.startLng, pickupTime:data.pickupTime,
+        dropLat:data.endLat, dropLng:data.endLng, dropTime:Date.now(), amount:data.amount,
+        duration:Math.round((Date.now()-data.pickupTime)/1000/60*100)/100,
+        distance:calcDistance(data.startLat,data.startLng,data.endLat,data.endLng)
+    }, true).catch(e=>console.error("GAS乗車記録保存失敗",e));
 }
         
         // Path Helpers
-        const getPublicPath = (col) => `artifacts/${appId}/public/data/${col}`;
+        const getPublicPath = (col) => activeGroupId ? `artifacts/${appId}/groups/${activeGroupId}/public/data/${col}` : null;
         const getPrivatePath = (col) => user ? `artifacts/${appId}/users/${user.uid}/${col}` : null;
 
 async function initApp() {
@@ -825,6 +982,8 @@ async function initApp() {
     if (u) {
 
         user = u;
+        setupGroupUI();
+        try { await loadMyGroups(); } catch (groupErr) { console.error("グループ情報取得失敗", groupErr); setGroupStatus(groupErr.message, true); }
 
         localStorage.setItem("rideconnect_uid", u.uid);
 
@@ -959,45 +1118,16 @@ function openOmiyaWest(){
 
 
 
-// ===== Firebase節約モード（改良版） =====
-// --- 修正後のコード ---
+// ===== 位置共有はGASのグループ別キャッシュを使用 =====
+// Firestoreへの全体公開ドライバー位置の重複書き込みは停止し、GPS送信の距離判定だけ維持。
 async function syncStatusToFirestore(force=false){
-    if(!user || currentLat===null || currentLng===null) return;
-
+    if(!user || !activeGroupId || currentLat===null || currentLng===null) return;
     if(!force && lastLat!==null && lastLng!==null){
         const distance = calcDistance(lastLat, lastLng, currentLat, currentLng);
         if(distance < 25) return;
     }
-
-    const todayStr = getBusinessDate(new Date());
-    const todayTotal = salesLogs
-        .filter(l=>l.dateStr===todayStr)
-        .reduce((s,l)=>s+l.amount,0);
-
-    let newStatus = isDriving ? "occupied" : "on";
-
-    if(driverStatus === "pickup" && !isDriving){
-        newStatus = "pickup";
-    }
-
-    try {
-        await db
-            .doc(`${getPublicPath('drivers')}/${user.uid}`)
-            .set({
-                name: userName,
-                lat: currentLat,
-                lng: currentLng,
-                status: newStatus,
-                todaySales: todayTotal,
-                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            }, {merge: true});
-
-        lastLat = currentLat;
-        lastLng = currentLng;
-
-    } catch(e) {
-        console.error("sync error", e);
-    }
+    lastLat = currentLat;
+    lastLng = currentLng;
 }
 // [節約モード] GPS監視自体は行うが、Firebaseへの書き込み間隔を制御
 function startGPS(){
@@ -1120,31 +1250,12 @@ syncStatusToFirestore()
 }
 
 function sendLocationToGAS() {
-    // 1. 準備ができていなければ何もしない
-    if (!user || !user.uid || currentLat === null) return;
-
-    // 2. 今の自分の状態を確認する
-    let statusToSend = driverStatus; 
-    
-    // 3. もし「実車中」なら、強制的に occupied（赤）にする
+    if (!user || !user.uid || currentLat === null || !activeGroupId) return;
+    let statusToSend = driverStatus;
     if (isDriving) statusToSend = "occupied";
-    
-    // 4. もし「on」や「空車」という古い名前だったら vacant（青）に直す
     if (statusToSend === "on" || statusToSend === "vacant") statusToSend = "vacant";
-
-    // 5. GASに最新の情報を届ける
-    fetch(GAS_URL, {
-        method: "POST",
-        mode: "no-cors",
-        body: JSON.stringify({
-            mode: "location",
-            uid: user.uid,
-            name: userName,
-            lat: currentLat,
-            lng: currentLng,
-            status: statusToSend // これでGAS側の「色塗り」と名前が一致します
-        })
-    });
+    gasAuthPost({mode:"location",uid:user.uid,name:userName,lat:currentLat,lng:currentLng,status:statusToSend},true)
+        .catch(e=>console.error("グループ位置情報送信失敗",e));
 }
 
         
@@ -1172,16 +1283,7 @@ document.addEventListener("visibilitychange", () => {
 
 });
 
-        // ★ここに追加
-window.addEventListener("beforeunload", () => {
-
-    if(user){
-        db.collection(getPublicPath('drivers')).doc(user.uid).update({
-            status: "offline"
-        })
-    }
-
-});
+        // 位置情報の公開・期限管理はGASのグループ別キャッシュ側で行う。
 
 // ===== GASから今日の売上と乗車ログを取得 =====
 async function loadSalesFromGAS() {
@@ -1243,8 +1345,8 @@ async function fetchDrivers() {
 
     try {
 
-        const res = await fetch(GAS_URL + "?mode=drivers");
-        const drivers = await res.json();
+        if (!activeGroupId) return;
+        const drivers = await gasGroupGet("drivers");
 
         let totalOnline = 0;
         const activeDrivers = {};
@@ -1643,6 +1745,7 @@ document.getElementById('btn-edit-cancel').onclick = () => {
 
 document.getElementById('btn-start-shift').onclick = async () => {
 
+    if (!activeGroupId) { alert('先に設定画面でグループを作成するか、招待コードで参加してください。'); switchTab('settings'); return; }
     isShiftActive = true; // ★これ追加（超重要）
 
     document.getElementById('shift-overlay').classList.add('hidden');
@@ -2152,6 +2255,72 @@ heatBtn.style.bottom="80px"
 heatBtn.style.zIndex="1200"
 
 document.body.appendChild(heatBtn)
+
+// 需要ヒートマップの利用説明ボタン
+const heatHelpBtn = document.createElement("button");
+heatHelpBtn.type = "button";
+heatHelpBtn.id = "heatmap-help-button";
+heatHelpBtn.textContent = "ⓘ 使い方";
+heatHelpBtn.className = "px-3 py-2 rounded shadow text-sm font-bold bg-white text-slate-800";
+heatHelpBtn.style.position = "absolute";
+heatHelpBtn.style.right = "118px";
+heatHelpBtn.style.bottom = "80px";
+heatHelpBtn.style.zIndex = "1200";
+heatHelpBtn.setAttribute("aria-label", "需要ヒートマップの使い方を表示");
+document.body.appendChild(heatHelpBtn);
+
+// 説明ポップアップ
+const heatHelpOverlay = document.createElement("div");
+heatHelpOverlay.id = "heatmap-help-overlay";
+heatHelpOverlay.style.cssText = "position:fixed;inset:0;z-index:5000;background:rgba(15,23,42,.68);display:none;align-items:center;justify-content:center;padding:16px;";
+heatHelpOverlay.innerHTML = `
+  <section role="dialog" aria-modal="true" aria-labelledby="heatmap-help-title" style="width:min(560px,100%);max-height:82vh;background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden;">
+    <header style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid #e5e7eb;gap:12px;">
+      <h2 id="heatmap-help-title" style="font-size:18px;font-weight:800;color:#0f172a;margin:0;">需要ヒートマップの使い方</h2>
+      <button type="button" id="heatmap-help-close" aria-label="閉じる" style="font-size:26px;line-height:1;color:#64748b;padding:0 4px;">×</button>
+    </header>
+    <div style="overflow-y:auto;padding:16px 20px 22px;color:#334155;font-size:14px;line-height:1.75;">
+      <p style="font-weight:700;color:#0f172a;margin:0 0 12px;">過去の乗車実績から、需要が期待できるエリアを予測します。</p>
+      <p>過去180日間の乗車データをもとに、曜日・時間帯・最近の乗車傾向を分析し、乗車が発生しやすいエリアを地図上に表示します。</p>
+      <h3 style="font-weight:800;color:#0f172a;margin:18px 0 6px;">予測時間の切り替え</h3>
+      <ul style="padding-left:20px;list-style:disc;margin:0;">
+        <li><b>現在</b>：現在の時間帯に近い需要傾向</li>
+        <li><b>30分後</b>：30分後の需要傾向</li>
+        <li><b>1時間後</b>：1時間後の需要傾向</li>
+      </ul>
+      <h3 style="font-weight:800;color:#0f172a;margin:18px 0 6px;">ヒートマップの見方</h3>
+      <p>色が強く表示されているエリアほど、過去の乗車実績から見て需要が期待できる場所です。「地点○件」は予測対象として抽出されたエリア数であり、乗車件数ではありません。</p>
+      <h3 style="font-weight:800;color:#0f172a;margin:18px 0 6px;">予測に使う情報</h3>
+      <ul style="padding-left:20px;list-style:disc;margin:0;">
+        <li>過去180日間の乗車地点・乗車時刻</li>
+        <li>予測対象と同じ曜日や近い曜日の傾向</li>
+        <li>予測対象と同じ時間帯や近い時間帯の傾向</li>
+        <li>最近の乗車実績を優先した評価</li>
+        <li>約500m単位にまとめたエリアごとの傾向</li>
+      </ul>
+      <h3 style="font-weight:800;color:#0f172a;margin:18px 0 6px;">営業時の活用方法</h3>
+      <ol style="padding-left:20px;list-style:decimal;margin:0;">
+        <li>現在の需要傾向から、需要が期待できるエリアを確認します。</li>
+        <li>30分後・1時間後に切り替え、次の移動先の参考にします。</li>
+        <li>周辺状況や自身の位置も考慮して待機場所を判断します。</li>
+      </ol>
+      <h3 style="font-weight:800;color:#0f172a;margin:18px 0 6px;">ご利用上の注意</h3>
+      <ul style="padding-left:20px;list-style:disc;margin:0;">
+        <li>過去の実績に基づく予測であり、乗車を保証するものではありません。</li>
+        <li>現在の乗客数や空車タクシーの台数を示すものではありません。</li>
+        <li>天候・イベント・交通状況・鉄道運行状況などは、現在の需要スコアに直接反映されていません。</li>
+        <li>実績が少ないエリアでは予測の精度が低くなる場合があります。</li>
+      </ul>
+      <p style="font-weight:700;color:#0f172a;margin:16px 0 0;">営業判断の参考情報としてご活用ください。</p>
+    </div>
+  </section>`;
+document.body.appendChild(heatHelpOverlay);
+
+const closeHeatHelp = () => { heatHelpOverlay.style.display = "none"; };
+heatHelpBtn.addEventListener("click", () => { heatHelpOverlay.style.display = "flex"; });
+heatHelpOverlay.addEventListener("click", (event) => { if (event.target === heatHelpOverlay) closeHeatHelp(); });
+heatHelpOverlay.querySelector("#heatmap-help-close").addEventListener("click", closeHeatHelp);
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && heatHelpOverlay.style.display === "flex") closeHeatHelp(); });
         
 heatBtn.onclick=()=>{
 
@@ -2283,43 +2452,27 @@ async function sendChat() {
   const input = document.getElementById("chat-input");
   const text = input.value.trim();
   if (!text) return;
-
+  if (!activeGroupId) { setGroupStatus("チャットを使うにはグループを作成または参加してください。",true); return; }
   input.value = "";
-  toggleChat(); // 送信したら閉じる
-
-  await fetch(GAS_URL, {
-    method: "POST",
-    body: JSON.stringify({
-      mode: "chat",
-      text: text,
-      uid: uid,
-      time: Date.now()
-    })
-  });
-  // fetchChat();
+  toggleChat();
+  try { await gasAuthPost({mode:"chat",text:text,uid:user.uid,time:Date.now()},true); }
+  catch(e) { console.error("チャット送信失敗",e); alert(e.message); }
 }
 
 async function fetchChat() {
-  const res = await fetch(GAS_URL + "?mode=chat");
-  const data = await res.json();
+  if (!activeGroupId) return;
+  const data = await gasGroupGet("chat");
   if (!data || data.length === 0) return;
-
-  
-  newItems.forEach(msg => {
+  data.forEach(msg => {
+    const id = msg.time + "_" + msg.uid + "_" + msg.text;
+    if (shownChatIds[id]) return;
+    shownChatIds[id]=true;
     const time = new Date(msg.time);
     const hh = String(time.getHours()).padStart(2, "0");
     const mm = String(time.getMinutes()).padStart(2, "0");
-
-    // 【修正】名前の取得をより確実に（userName または name）
     const name = msg.userName || msg.name || "不明なドライバー";
-
-    // 自分の発言か判定（uidが一致するか）
     addChat(name, `${hh}:${mm}`, msg.text, String(msg.uid) === String(uid));
-    
-    // 【修正】コメントを流す（少し遅延させて確実に実行）
-    setTimeout(() => {
-        spawnComment(`💬 ${name}: ${msg.text}`);
-    }, 100);
+    setTimeout(() => spawnComment(`💬 ${name}: ${msg.text}`), 100);
   });
 }
 
@@ -2544,12 +2697,11 @@ let shownEvents = {};
 
 async function syncAll() {
 
-  if (!isShiftActive) return; // ★最重要
+  if (!isShiftActive || !activeGroupId) return; // グループ未選択時は共有同期しない
 
   try {
 
-    const res = await fetch(GAS_URL + "?mode=sync&since=" + lastSyncTime);
-    const data = await res.json();
+    const data = await gasGroupGet("sync", { since: String(lastSyncTime) });
 
     if (data.drivers) {
       updateDrivers(data.drivers);
@@ -2740,19 +2892,11 @@ if (type === 'start') {
 
     // GAS送信処理（以下略）
     try {
-        await fetch(GAS_URL, {
-            method: "POST",
-            mode: "no-cors",
-            body: JSON.stringify({
-                mode: "event",
-                uid: user.uid,
-                userName: safeUserName,
-                type: finalType,
-                message: msg,
-                amount: amount,
-                timestamp: Date.now()
-            })
-        });
+        if (!activeGroupId) return;
+        await gasAuthPost({
+            mode: "event", uid: user.uid, userName: safeUserName,
+            type: finalType, message: msg, amount: amount, timestamp: Date.now()
+        }, true);
         // ★送信直後に「今の状態」を即座にGASへ念押しする
         sendLocationToGAS(); 
     } catch (e) { console.error(e); }
@@ -2827,15 +2971,6 @@ document.getElementById('header-btn-end-shift').onclick = async () => {
         watchId = null;
     }
 
-    // Firestore削除だけやる（必要なら）
-    if (user) {
-        try {
-            await db.doc(`${getPublicPath('drivers')}/${user.uid}`).delete();
-        } catch (e) {
-            console.log(e);
-        }
-    }
-
     setTimeout(() => {
         location.reload();
     }, 200);
@@ -2879,8 +3014,8 @@ async function fetchRankingWithDelay() {
     const jitter = Math.random() * 10000;
     setTimeout(async () => {
         try {
-            const res = await fetch(GAS_URL + "?mode=ranking");
-            const rawData = await res.json(); 
+            if (!activeGroupId || !user) return;
+            const rawData = await gasGroupGet("ranking"); 
 
             // --- ここでGASからのデータを整理 ---
             const drivers = rawData.map(d => ({
